@@ -12,31 +12,29 @@ typedef struct
   float y2;
 } rect;
 
-#define MAX_ITER 500
+#define MAX_ITER 1000
 #define BASIC_ITER 80
 
 int width = 800, height = 800;
-const double threshold = 10.0;
+const double threshold = 20.0;
 uint32_t palette[MAX_ITER + 1];
 
 static uint32_t n_to_color(int n, int iterations)
 {
-  double t = (double)n / iterations;
+    if (n >= iterations) return 0x000000;
 
-  double w = 2.0 * M_PI * 5.0 * t;
+    double t = (double)n / iterations;
+    double w = 2.0 * M_PI * 5.0 * t;
 
-  uint32_t r = (uint32_t)(127.5 * (1.0 + sin(w + 0.0)));
-  uint32_t g = (uint32_t)(127.5 * (1.0 + sin(w + 2.09439510239)));
-  uint32_t b = (uint32_t)(127.5 * (1.0 + sin(w + 4.18879020479)));
+    uint32_t g = (uint32_t)(127.5 * (1.0 + sin(w)));
 
-  return (r << 16) | (g << 8) | b;
+    return (g << 16) | (g << 8) | g;
 }
 
 static void init_palette(int iterations)
 {
-  for (int i = 0; i < iterations; ++i)
+  for (int i = 0; i <= iterations; ++i)
     palette[i] = n_to_color(i, iterations);
-  palette[iterations] = 0x000000;
 }
 
 static inline int precheck(double x, double y)
@@ -81,8 +79,11 @@ void render(rect coords, SDL_Window *win, SDL_Surface *surface, int iterations)
 
       for (k = 0; k < iterations; ++k)
       {
-        z_re = z_re * z_re - z_im * z_im + point_x;
-        z_im = 2 * z_re * z_im + point_y;
+        double old_re = z_re;
+        double old_im = z_im;
+
+        z_re = old_re * old_re - old_im * old_im + point_x;
+        z_im = 2 * old_re * old_im + point_y;
 
         if (z_re * z_re + z_im * z_im > threshold * threshold)
           break;
@@ -112,15 +113,15 @@ int apply_event_updates(rect *coords, double *delta_x, double *delta_y, int *qui
       case SDLK_RIGHT:
         coords->x1 += *delta_x;
         coords->x2 += *delta_x;
-	return 1;
+        return 1;
       case SDLK_UP:
         coords->y1 -= *delta_y;
         coords->y2 -= *delta_y;
-	return 1;
+        return 1;
       case SDLK_DOWN:
         coords->y1 += *delta_y;
         coords->y2 += *delta_y;
-	return 1;
+        return 1;
       case SDLK_PAGEUP:
         coords->x1 += (coords->x2 - coords->x1) * 0.1 / 2;
         coords->x2 -= (coords->x2 - coords->x1) * 0.1 / 2;
@@ -128,7 +129,7 @@ int apply_event_updates(rect *coords, double *delta_x, double *delta_y, int *qui
         coords->y2 -= (coords->y2 - coords->y1) * 0.1 / 2;
         *delta_x *= 0.9;
         *delta_y *= 0.9;
-	return 1;
+        return 1;
       case SDLK_PAGEDOWN:
         coords->x1 -= (coords->x2 - coords->x1) * 0.1 / 2;
         coords->x2 += (coords->x2 - coords->x1) * 0.1 / 2;
@@ -168,7 +169,6 @@ int run_render_loop()
 
   while (!quit)
   {
-    
     if (apply_event_updates(&coords, &delta_x, &delta_y, &quit))
     {
       ticks_static = 0;
